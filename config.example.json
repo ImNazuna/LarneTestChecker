@@ -1,0 +1,47 @@
+{
+  "dva_booking": {
+    "url": "https://dva-bookings.nidirect.gov.uk/BookDriver/Driver/DriverSearch",
+    "licence_number": "YOUR_LICENCE_NUMBER",
+    "theory_cert_number": "YOUR_THEORY_CERTIFICATE_NUMBER",
+    "date_of_birth": "DD/MM/YYYY",
+    "test_category": "B",
+    "preferred_centres": [
+      "LARNE"
+    ],
+    "earliest_date": "",
+    "latest_date": ""
+  },
+  "schedule": {
+    "check_interval_minutes": 5,
+    "days": [
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday"
+    ],
+    "start_hour": 7,
+    "end_hour": 17
+  },
+  "whatsapp": {
+    "enabled": false,
+    "provider": "twilio",
+    "account_sid": "",
+    "auth_token": "",
+    "from_number": "whatsapp:+14155238886",
+    "to_number": ""
+  },
+  "email": {
+    "enabled": false,
+    "smtp_server": "smtp.gmail.com",
+    "smtp_port": 587,
+    "sender_email": "",
+    "recipient_email": "",
+    "sender_password": ""
+  },
+  "notifications": {
+    "desktop_alert": false,
+    "sound_alert": false
+  }
+}

@@ -33,15 +33,57 @@ jobs:
           TWILIO_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
           TWILIO_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
           WA_TO: ${{ secrets.WHATSAPP_TO_NUMBER }}
+          WHATSAPP_ENABLED: ${{ vars.WHATSAPP_ENABLED }}
+          EMAIL_ENABLED: ${{ vars.EMAIL_ENABLED }}
+          EMAIL_SENDER_EMAIL: ${{ secrets.EMAIL_SENDER_EMAIL }}
+          EMAIL_RECIPIENT_EMAIL: ${{ secrets.EMAIL_RECIPIENT_EMAIL }}
+          EMAIL_SENDER_PASSWORD: ${{ secrets.EMAIL_SENDER_PASSWORD }}
+          EMAIL_SMTP_SERVER: ${{ vars.EMAIL_SMTP_SERVER }}
+          EMAIL_SMTP_PORT: ${{ vars.EMAIL_SMTP_PORT }}
         run: |
-          python -c "
-          import json, os
+          python - <<'PY'
+          import json
+          import os
+
+          def enabled_from_env(name, default):
+              value = os.environ.get(name, '').strip().lower()
+              if not value:
+                  return default
+              if value not in ('true', 'false'):
+                  raise ValueError(f'{name} must be true or false')
+              return value == 'true'
+
+          def require_env(names, service):
+              missing = [name for name in names if not os.environ.get(name)]
+              if missing:
+                  raise ValueError(
+                      f'{service} is enabled but missing: {", ".join(missing)}'
+                  )
+
+          whatsapp_enabled = enabled_from_env('WHATSAPP_ENABLED', True)
+          email_enabled = enabled_from_env('EMAIL_ENABLED', False)
+          if not whatsapp_enabled and not email_enabled:
+              raise ValueError('Enable at least one notification method')
+
+          require_env(
+              ('DVA_LICENCE', 'DVA_THEORY', 'DVA_DOB'),
+              'DVA booking search'
+          )
+          if whatsapp_enabled:
+              require_env(('TWILIO_SID', 'TWILIO_TOKEN', 'WA_TO'), 'WhatsApp')
+          if email_enabled:
+              require_env(
+                  ('EMAIL_SENDER_EMAIL', 'EMAIL_RECIPIENT_EMAIL', 'EMAIL_SENDER_PASSWORD'),
+                  'Email'
+              )
+
+          smtp_port = os.environ.get('EMAIL_SMTP_PORT', '').strip() or '587'
           config = {
               'dva_booking': {
                   'url': 'https://dva-bookings.nidirect.gov.uk/BookDriver/Driver/DriverSearch',
-                  'licence_number': os.environ['DVA_LICENCE'],
-                  'theory_cert_number': os.environ['DVA_THEORY'],
-                  'date_of_birth': os.environ['DVA_DOB'],
+                  'licence_number': os.environ.get('DVA_LICENCE', ''),
+                  'theory_cert_number': os.environ.get('DVA_THEORY', ''),
+                  'date_of_birth': os.environ.get('DVA_DOB', ''),
                   'test_category': 'B',
                   'preferred_centres': ['LARNE'],
                   'earliest_date': '',
@@ -54,12 +96,20 @@ jobs:
                   'end_hour': 17
               },
               'whatsapp': {
-                  'enabled': True,
+                  'enabled': whatsapp_enabled,
                   'provider': 'twilio',
-                  'account_sid': os.environ['TWILIO_SID'],
-                  'auth_token': os.environ['TWILIO_TOKEN'],
+                  'account_sid': os.environ.get('TWILIO_SID', ''),
+                  'auth_token': os.environ.get('TWILIO_TOKEN', ''),
                   'from_number': 'whatsapp:+14155238886',
-                  'to_number': 'whatsapp:' + os.environ['WA_TO']
+                  'to_number': 'whatsapp:' + os.environ.get('WA_TO', '')
+              },
+              'email': {
+                  'enabled': email_enabled,
+                  'smtp_server': os.environ.get('EMAIL_SMTP_SERVER', '').strip() or 'smtp.gmail.com',
+                  'smtp_port': int(smtp_port),
+                  'sender_email': os.environ.get('EMAIL_SENDER_EMAIL', ''),
+                  'recipient_email': os.environ.get('EMAIL_RECIPIENT_EMAIL', ''),
+                  'sender_password': os.environ.get('EMAIL_SENDER_PASSWORD', '')
               },
               'notifications': {
                   'desktop_alert': False,
@@ -69,7 +119,7 @@ jobs:
           with open('config.json', 'w') as f:
               json.dump(config, f, indent=2)
           print('Config created successfully')
-          "
+          PY
 
       - name: Run slot checker
         run: python checker.py

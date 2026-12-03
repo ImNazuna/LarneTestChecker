@@ -37,7 +37,9 @@ def run_scheduler():
     logger.info(f"  Hours: {schedule['start_hour']}:00 - {schedule['end_hour']}:00")
     logger.info(f"  Interval: Every {schedule['check_interval_minutes']} minutes")
     logger.info(f"  Centres: {', '.join(config['dva_booking']['preferred_centres'])}")
-    logger.info(f"  Email to: {config['email']['recipient_email']}")
+    email_recipient = config.get("email", {}).get("recipient_email")
+    if email_recipient:
+        logger.info(f"  Email to: {email_recipient}")
     logger.info("=" * 60)
     logger.info("  Press Ctrl+C to stop\n")
 

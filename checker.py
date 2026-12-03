@@ -328,7 +328,11 @@ class DVASlotChecker:
             msg["To"] = self.email_config["recipient_email"]
             msg.attach(MIMEText(body, "html"))
 
-            with smtplib.SMTP(self.email_config["smtp_server"], self.email_config["smtp_port"]) as server:
+            with smtplib.SMTP(
+                self.email_config["smtp_server"],
+                self.email_config["smtp_port"],
+                timeout=30
+            ) as server:
                 server.starttls()
                 server.login(self.email_config["sender_email"], self.email_config["sender_password"])
                 server.send_message(msg)
