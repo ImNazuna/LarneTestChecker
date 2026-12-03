@@ -145,6 +145,7 @@ The workflow must be enabled and present on the repository's default branch. The
 | `.github/workflows/check_slots.yml` | Schedule, secrets, and notification configuration for GitHub Actions |
 | `checker.py` | Searches the booking response and sends alerts |
 | `scheduler.py` | Runs checks locally using the same checker |
+| `gui.py` | macOS desktop interface for editing settings and running checks |
 | `config.example.json` | Safe starter configuration for local use |
 
 ---
@@ -196,6 +197,8 @@ LarneTestChecker/
 ├── .github/
 │   └── workflows/
 │       └── check_slots.yml   ← GitHub Actions cron job
+├── gui.py                    ← macOS settings and monitoring window
+├── Start LarneTestChecker.command ← Finder launcher for the GUI
 ├── checker.py                ← Core: DVA scraping + email/WhatsApp alerts
 ├── scheduler.py              ← Local runner (alternative to GitHub Actions)
 ├── config.example.json       ← Safe starter config with placeholder credentials
@@ -208,24 +211,28 @@ LarneTestChecker/
 
 ## Running Locally (Optional)
 
-If you prefer running on your own machine instead of GitHub Actions:
+### Use the macOS GUI
 
 ```bash
-# Install dependencies
-pip install requests beautifulsoup4
+# Create an isolated Python environment and install dependencies once
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install requests beautifulsoup4
 
 # Create your private local config from the example
 cp config.example.json config.json
-# Edit config.json with your DVA details and notification settings
 
-# Run one check:
-python3 checker.py
-
-# Or run the repeating local scheduler:
-python3 scheduler.py
+# Launch the desktop window
+python gui.py
 ```
 
-In `config.json`, enable either `whatsapp` or `email` and fill in that service's fields. The example disables both and contains placeholders only. `config.json` is ignored by Git; never commit real passwords or tokens. Email notifications are sent for found slots, while no-slot status messages are WhatsApp-only.
+The Mac GUI requires Python with Tk/Tcl support (check with `python3 -m tkinter`). You can also double-click `Start LarneTestChecker.command` in Finder; it uses `.venv` if available. In the GUI, use the **Booking**, **Schedule**, and **Alerts** tabs; then **Save settings**, **Check now**, or **Start monitoring**. The app writes `config.json` with owner-only file permissions. Its settings are local: changing GitHub Actions secrets or schedule still requires changing repository settings/workflow.
+
+The GUI checks for Larne only. The example config disables notifications and contains placeholders; enable at least one alert method and fill in its credentials before running. `config.json` is ignored by Git. Email notifications are sent for found slots, while no-slot status messages are WhatsApp-only.
+
+### Use the command line
+
+To run one check, use `python3 checker.py`. To repeat checks using the local schedule in `config.json`, use `python3 scheduler.py`.
 
 ---
 
