@@ -2,9 +2,8 @@ name: DVA Slot Checker
 
 on:
   schedule:
-    # Every 25 minutes, Mon-Sat 7am-5pm UK time (BST = UTC+1)
-    # Run at :00, :25, :50 past each hour, 06-16 UTC, Mon-Sat
-    - cron: '0,25,50 6-16 * * 1-6'
+    # Every 5 minutes, Mon-Sat, 06-16 UTC
+    - cron: '*/5 6-16 * * 1-6'
 
   # Allow manual trigger for testing
   workflow_dispatch:
@@ -49,7 +48,7 @@ jobs:
                   'latest_date': ''
               },
               'schedule': {
-                  'check_interval_minutes': 25,
+                  'check_interval_minutes': 5,
                   'days': ['monday','tuesday','wednesday','thursday','friday','saturday'],
                   'start_hour': 7,
                   'end_hour': 17

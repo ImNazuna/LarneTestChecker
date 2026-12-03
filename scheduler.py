@@ -1,6 +1,6 @@
 """
 NI DVA Slot Checker Scheduler
-Runs the checker every 25 minutes during configured hours.
+Runs the checker at the configured interval during configured hours.
 Usage: python3 scheduler.py
 """
 

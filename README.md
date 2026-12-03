@@ -13,7 +13,7 @@ Automated system that monitors the NI DVA booking website for available driving 
 │   ┌─────────────┐     ┌──────────────┐     ┌────────────────┐   │
 │   │  Cron        │────▶│  checker.py  │────▶│  DVA Booking   │   │
 │   │  Schedule    │     │              │     │  Website       │   │
-│   │  (every 25m) │     │  - Submits   │     │  (nidirect)    │   │
+│   │  (every 5m)  │     │  - Submits   │     │  (nidirect)    │   │
 │   └─────────────┘     │    licence   │     └───────┬────────┘   │
 │                        │  - Parses    │             │             │
 │                        │    response  │◀────────────┘             │
@@ -27,7 +27,7 @@ Automated system that monitors the NI DVA booking website for available driving 
 │   ┌─────────────────────┐  ┌─────────────────────┐              │
 │   │  WhatsApp Alert     │  │  WhatsApp Status    │              │
 │   │  "SLOT FOUND!       │  │  "NO SLOTS          │              │
-│   │   Book NOW!"        │  │   Next check 25min" │              │
+│   │   Book NOW!"        │  │   Next check 5min"  │              │
 │   └─────────┬───────────┘  └─────────┬───────────┘              │
 └─────────────┼─────────────────────────┼──────────────────────────┘
               │                         │
@@ -53,7 +53,7 @@ Automated system that monitors the NI DVA booking website for available driving 
 ## How It Works
 
 ```
-1. GitHub Actions fires every 25 minutes (Mon-Sat, 7am-5pm UK)
+1. GitHub Actions fires every 5 minutes (Mon-Sat, 06-16 UTC)
          │
          ▼
 2. checker.py loads your credentials from GitHub Secrets
@@ -66,7 +66,7 @@ Automated system that monitors the NI DVA booking website for available driving 
          │
          ├── FOUND ──▶ WhatsApp: "SLOT FOUND! Book NOW!" + link
          │
-         └── NONE ───▶ WhatsApp: "NO SLOTS. Next check in 25 min."
+         └── NONE ───▶ WhatsApp: "NO SLOTS. Next check in 5 min."
 ```
 
 ---
@@ -120,10 +120,10 @@ The workflow runs automatically on the cron schedule. To test immediately:
 
 | Setting | Value |
 |---------|-------|
-| **Frequency** | Every 25 minutes |
+| **Frequency** | Every 5 minutes |
 | **Days** | Monday to Saturday |
 | **Hours** | 7:00 AM - 5:00 PM (UK time) |
-| **Cron (UTC)** | `0,25,50 6-16 * * 1-6` |
+| **Cron (UTC)** | `*/5 6-16 * * 1-6` |
 
 DVA releases Category B appointments **3 months ahead** on the **first working day of each month**. Cancellations appear randomly.
 
@@ -149,7 +149,7 @@ Checked: 09:25:00
 DVA Check: NO SLOTS
 Centres: LARNE
 Checked: 2026-07-07 09:25
-Next check in 25 min.
+Next check in 5 min.
 ```
 
 ---
@@ -208,7 +208,7 @@ nohup python3 scheduler.py > logs/scheduler.log 2>&1 &
 
 - This tool **monitors only**. You must **book the slot manually** when alerted.
 - DVA website is only accessible during certain hours.
-- Don't reduce check interval below 15 minutes (respect their servers).
+- The checker runs every 5 minutes; avoid running multiple copies at once to limit requests to the DVA service.
 - Twilio free trial gives you enough credits for months of notifications.
 - The Twilio WhatsApp sandbox requires re-joining every 72 hours of inactivity.
 

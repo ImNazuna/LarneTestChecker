@@ -455,7 +455,7 @@ class DVASlotChecker:
             f"DVA Check: NO SLOTS\n"
             f"Centres: {', '.join(self.dva['preferred_centres'])}\n"
             f"Checked: {datetime.now().strftime('%Y-%m-%d %H:%M')}\n"
-            f"Next check in 25 min."
+            f"Next check in 5 min."
         )
 
         try:
