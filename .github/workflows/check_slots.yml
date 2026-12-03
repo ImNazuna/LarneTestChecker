@@ -30,10 +30,6 @@ jobs:
           DVA_LICENCE: ${{ secrets.DVA_LICENCE_NUMBER }}
           DVA_THEORY: ${{ secrets.DVA_THEORY_CERT }}
           DVA_DOB: ${{ secrets.DVA_DOB }}
-          TWILIO_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
-          TWILIO_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
-          WA_TO: ${{ secrets.WHATSAPP_TO_NUMBER }}
-          WHATSAPP_ENABLED: ${{ vars.WHATSAPP_ENABLED }}
           EMAIL_ENABLED: ${{ vars.EMAIL_ENABLED }}
           EMAIL_SENDER_EMAIL: ${{ secrets.EMAIL_SENDER_EMAIL }}
           EMAIL_RECIPIENT_EMAIL: ${{ secrets.EMAIL_RECIPIENT_EMAIL }}
@@ -60,17 +56,14 @@ jobs:
                       f'{service} is enabled but missing: {", ".join(missing)}'
                   )
 
-          whatsapp_enabled = enabled_from_env('WHATSAPP_ENABLED', True)
           email_enabled = enabled_from_env('EMAIL_ENABLED', False)
-          if not whatsapp_enabled and not email_enabled:
-              raise ValueError('Enable at least one notification method')
+          if not email_enabled:
+              raise ValueError('Enable EMAIL_ENABLED to run GitHub Actions checks')
 
           require_env(
               ('DVA_LICENCE', 'DVA_THEORY', 'DVA_DOB'),
               'DVA booking search'
           )
-          if whatsapp_enabled:
-              require_env(('TWILIO_SID', 'TWILIO_TOKEN', 'WA_TO'), 'WhatsApp')
           if email_enabled:
               require_env(
                   ('EMAIL_SENDER_EMAIL', 'EMAIL_RECIPIENT_EMAIL', 'EMAIL_SENDER_PASSWORD'),
@@ -94,14 +87,6 @@ jobs:
                   'days': ['monday','tuesday','wednesday','thursday','friday','saturday'],
                   'start_hour': 7,
                   'end_hour': 17
-              },
-              'whatsapp': {
-                  'enabled': whatsapp_enabled,
-                  'provider': 'twilio',
-                  'account_sid': os.environ.get('TWILIO_SID', ''),
-                  'auth_token': os.environ.get('TWILIO_TOKEN', ''),
-                  'from_number': 'whatsapp:+14155238886',
-                  'to_number': 'whatsapp:' + os.environ.get('WA_TO', '')
               },
               'email': {
                   'enabled': email_enabled,

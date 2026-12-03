@@ -59,14 +59,10 @@ def validate_config(config):
     if not selected_days or any(day not in DAYS for day in selected_days):
         errors.append("Select at least one valid day.")
 
-    whatsapp = config.get("whatsapp", {})
     email = config.get("email", {})
-    sms = config.get("sms", {})
     notifications = config.get("notifications", {})
     methods = [
-        ("WhatsApp", whatsapp, ("account_sid", "auth_token", "from_number", "to_number")),
         ("Email", email, ("smtp_server", "smtp_port", "sender_email", "recipient_email", "sender_password")),
-        ("SMS", sms, ("account_sid", "auth_token", "from_number", "to_number")),
     ]
     enabled = [notifications.get("desktop_alert", False)]
     for name, section, required_keys in methods:
@@ -161,9 +157,7 @@ class CheckerApp:
         config = self.config
         dva = config.get("dva_booking", {})
         schedule = config.get("schedule", {})
-        whatsapp = config.get("whatsapp", {})
         email = config.get("email", {})
-        sms = config.get("sms", {})
         notifications = config.get("notifications", {})
 
         self.booking_vars = {
@@ -179,15 +173,6 @@ class CheckerApp:
             day: tk.BooleanVar(value=day in schedule.get("days", list(DAYS[:6])))
             for day in DAYS
         }
-        self.whatsapp_enabled = tk.BooleanVar(value=whatsapp.get("enabled", False))
-        self.whatsapp_vars = {
-            "account_sid": tk.StringVar(value=whatsapp.get("account_sid", "")),
-            "auth_token": tk.StringVar(value=whatsapp.get("auth_token", "")),
-            "from_number": tk.StringVar(
-                value=whatsapp.get("from_number", "whatsapp:+14155238886")
-            ),
-            "to_number": tk.StringVar(value=whatsapp.get("to_number", "")),
-        }
         self.email_enabled = tk.BooleanVar(value=email.get("enabled", False))
         self.email_vars = {
             "smtp_server": tk.StringVar(value=email.get("smtp_server", "smtp.gmail.com")),
@@ -195,13 +180,6 @@ class CheckerApp:
             "sender_email": tk.StringVar(value=email.get("sender_email", "")),
             "recipient_email": tk.StringVar(value=email.get("recipient_email", "")),
             "sender_password": tk.StringVar(value=email.get("sender_password", "")),
-        }
-        self.sms_enabled = tk.BooleanVar(value=sms.get("enabled", False))
-        self.sms_vars = {
-            "account_sid": tk.StringVar(value=sms.get("account_sid", "")),
-            "auth_token": tk.StringVar(value=sms.get("auth_token", "")),
-            "from_number": tk.StringVar(value=sms.get("from_number", "")),
-            "to_number": tk.StringVar(value=sms.get("to_number", "")),
         }
         self.desktop_alert = tk.BooleanVar(value=notifications.get("desktop_alert", False))
 
@@ -318,19 +296,8 @@ class CheckerApp:
         scrollbar.grid(row=0, column=1, sticky="ns")
         parent = content
         parent.columnconfigure(0, weight=1)
-        whatsapp = ttk.LabelFrame(parent, text="WhatsApp via Twilio", padding=10)
-        whatsapp.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        whatsapp.columnconfigure(1, weight=1)
-        ttk.Checkbutton(whatsapp, text="Enable WhatsApp alerts", variable=self.whatsapp_enabled).grid(
-            row=0, column=0, columnspan=2, sticky="w", pady=(0, 6)
-        )
-        self._add_field(whatsapp, 1, "Twilio Account SID", self.whatsapp_vars["account_sid"], secret=True)
-        self._add_field(whatsapp, 2, "Twilio Auth Token", self.whatsapp_vars["auth_token"], secret=True)
-        self._add_field(whatsapp, 3, "Twilio WhatsApp sender", self.whatsapp_vars["from_number"])
-        self._add_field(whatsapp, 4, "Recipient (include country code)", self.whatsapp_vars["to_number"])
-
         email = ttk.LabelFrame(parent, text="Email via SMTP", padding=10)
-        email.grid(row=1, column=0, sticky="ew", pady=(0, 10))
+        email.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         email.columnconfigure(1, weight=1)
         ttk.Checkbutton(email, text="Enable email alerts", variable=self.email_enabled).grid(
             row=0, column=0, columnspan=2, sticky="w", pady=(0, 6)
@@ -344,30 +311,16 @@ class CheckerApp:
         ):
             self._add_field(email, row, label, self.email_vars[key], secret=secret)
 
-        sms = ttk.LabelFrame(parent, text="SMS via Twilio (optional)", padding=10)
-        sms.grid(row=2, column=0, sticky="ew", pady=(0, 10))
-        sms.columnconfigure(1, weight=1)
-        ttk.Checkbutton(sms, text="Enable SMS alerts", variable=self.sms_enabled).grid(
-            row=0, column=0, columnspan=2, sticky="w", pady=(0, 6)
-        )
-        for row, key, label, secret in (
-            (1, "account_sid", "Twilio Account SID", True),
-            (2, "auth_token", "Twilio Auth Token", True),
-            (3, "from_number", "Twilio sender number", False),
-            (4, "to_number", "Recipient number", False),
-        ):
-            self._add_field(sms, row, label, self.sms_vars[key], secret=secret)
-
         ttk.Checkbutton(
             parent,
             text="macOS desktop notifications",
             variable=self.desktop_alert,
-        ).grid(row=3, column=0, sticky="w")
+        ).grid(row=1, column=0, sticky="w")
         ttk.Label(
             parent,
-            text="Email is sent for found slots. The recurring no-slots status message is WhatsApp-only.",
+            text="Email is sent when a slot is found. No messages are sent when no slots are available.",
             wraplength=680,
-        ).grid(row=4, column=0, sticky="w", pady=(8, 0))
+        ).grid(row=2, column=0, sticky="w", pady=(8, 0))
 
     def _add_field(self, parent, row, label, variable, secret=False):
         ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", padx=(0, 14), pady=5)
@@ -388,6 +341,8 @@ class CheckerApp:
 
     def _collect_config(self):
         config = json.loads(json.dumps(self.config))
+        config.pop("whatsapp", None)
+        config.pop("sms", None)
         config["dva_booking"].update({
             key: variable.get().strip()
             for key, variable in self.booking_vars.items()
@@ -399,22 +354,11 @@ class CheckerApp:
             "start_hour": int(self.start_hour_var.get()),
             "end_hour": int(self.end_hour_var.get()),
         }
-        config["whatsapp"] = {
-            **config.get("whatsapp", {}),
-            "enabled": self.whatsapp_enabled.get(),
-            "provider": "twilio",
-            **{key: variable.get().strip() for key, variable in self.whatsapp_vars.items()},
-        }
         config["email"] = {
             **config.get("email", {}),
             "enabled": self.email_enabled.get(),
             **{key: variable.get().strip() for key, variable in self.email_vars.items()},
             "smtp_port": int(self.email_vars["smtp_port"].get()),
-        }
-        config["sms"] = {
-            **config.get("sms", {}),
-            "enabled": self.sms_enabled.get(),
-            **{key: variable.get().strip() for key, variable in self.sms_vars.items()},
         }
         config.setdefault("notifications", {})["desktop_alert"] = self.desktop_alert.get()
         validate_config(config)

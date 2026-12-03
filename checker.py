@@ -4,12 +4,11 @@ Monitors dva-bookings.nidirect.gov.uk for available slots at preferred test cent
 """
 
 import json
-import time
 import os
 import logging
 import smtplib
+import ssl
 import subprocess
-import sys
 from datetime import datetime
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -17,11 +16,11 @@ from email.mime.multipart import MIMEMultipart
 try:
     import requests
     from bs4 import BeautifulSoup
-except ImportError:
-    print("Installing required packages...")
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "requests", "beautifulsoup4"])
-    import requests
-    from bs4 import BeautifulSoup
+except ImportError as error:
+    raise RuntimeError(
+        "Missing dependencies. Install them with: "
+        "python3 -m pip install requests beautifulsoup4"
+    ) from error
 
 # Setup logging
 os.makedirs("logs", exist_ok=True)
@@ -333,7 +332,7 @@ class DVASlotChecker:
                 self.email_config["smtp_port"],
                 timeout=30
             ) as server:
-                server.starttls()
+                server.starttls(context=ssl.create_default_context())
                 server.login(self.email_config["sender_email"], self.email_config["sender_password"])
                 server.send_message(msg)
 
@@ -360,149 +359,15 @@ class DVASlotChecker:
         except Exception as e:
             logger.debug(f"Desktop notification failed: {e}")
 
-    def send_sms_alert(self, slots):
-        """Send SMS notification via Twilio."""
-        sms_config = self.config.get("sms", {})
-        if not sms_config.get("enabled"):
-            logger.info("SMS alerts disabled in config.")
-            return
-
-        centres = ", ".join(s["centre"] for s in slots)
-        message = (
-            f"DVA TEST SLOT FOUND!\n"
-            f"Centres: {centres}\n"
-            f"Book NOW: {self.dva['url']}\n"
-            f"Checked: {datetime.now().strftime('%H:%M')}"
-        )
-
-        try:
-            account_sid = sms_config["account_sid"]
-            auth_token = sms_config["auth_token"]
-            from_number = sms_config["from_number"]
-            to_number = sms_config["to_number"]
-
-            url = f"https://api.twilio.com/2010-04-01/Accounts/{account_sid}/Messages.json"
-
-            resp = requests.post(
-                url,
-                data={
-                    "From": from_number,
-                    "To": to_number,
-                    "Body": message
-                },
-                auth=(account_sid, auth_token),
-                timeout=30,
-                verify=False
-            )
-
-            if resp.status_code in (200, 201):
-                logger.info(f"SMS sent to {to_number}")
-            else:
-                logger.error(f"SMS failed: {resp.status_code} - {resp.text}")
-
-        except Exception as e:
-            logger.error(f"SMS alert failed: {e}")
-
-    def send_whatsapp_alert(self, slots):
-        """Send WhatsApp notification via Twilio."""
-        wa_config = self.config.get("whatsapp", {})
-        if not wa_config.get("enabled"):
-            return
-
-        centres = ", ".join(s["centre"] for s in slots)
-        details = "\n".join(f"  - {s['centre']}: {s.get('details', 'Available')}" for s in slots)
-
-        message = (
-            f"🚗 DVA DRIVING TEST SLOT FOUND!\n\n"
-            f"Centres: {centres}\n\n"
-            f"{details}\n\n"
-            f"⚡ Book NOW before it's taken!\n"
-            f"🔗 {self.dva['url']}\n\n"
-            f"Checked: {datetime.now().strftime('%H:%M:%S')}"
-        )
-
-        try:
-            account_sid = wa_config["account_sid"]
-            auth_token = wa_config["auth_token"]
-            from_number = wa_config["from_number"]
-            to_number = wa_config["to_number"]
-
-            url = f"https://api.twilio.com/2010-04-01/Accounts/{account_sid}/Messages.json"
-
-            resp = requests.post(
-                url,
-                data={
-                    "From": from_number,
-                    "To": to_number,
-                    "Body": message
-                },
-                auth=(account_sid, auth_token),
-                timeout=30,
-                verify=False
-            )
-
-            if resp.status_code in (200, 201):
-                logger.info(f"WhatsApp alert sent to {to_number}")
-            else:
-                logger.error(f"WhatsApp send failed: {resp.status_code} - {resp.text}")
-
-        except Exception as e:
-            logger.error(f"WhatsApp alert failed: {e}")
-
-    def send_no_slots_message(self):
-        """Send a 'no slots' WhatsApp message to confirm checker is running."""
-        wa_config = self.config.get("whatsapp", {})
-        if not wa_config.get("enabled"):
-            return
-
-        message = (
-            f"DVA Check: NO SLOTS\n"
-            f"Centres: {', '.join(self.dva['preferred_centres'])}\n"
-            f"Checked: {datetime.now().strftime('%Y-%m-%d %H:%M')}\n"
-            f"Next check in 5 min."
-        )
-
-        try:
-            account_sid = wa_config["account_sid"]
-            auth_token = wa_config["auth_token"]
-            from_number = wa_config["from_number"]
-            to_number = wa_config["to_number"]
-
-            url = f"https://api.twilio.com/2010-04-01/Accounts/{account_sid}/Messages.json"
-
-            resp = requests.post(
-                url,
-                data={
-                    "From": from_number,
-                    "To": to_number,
-                    "Body": message
-                },
-                auth=(account_sid, auth_token),
-                timeout=30,
-                verify=False
-            )
-
-            if resp.status_code in (200, 201):
-                logger.info(f"No-slots message sent to {to_number}")
-            else:
-                logger.error(f"No-slots message failed: {resp.status_code} - {resp.text}")
-
-        except Exception as e:
-            logger.error(f"No-slots message failed: {e}")
-
     def run_check(self):
         """Run a single check cycle."""
         slots = self.check_available_slots()
 
         if slots:
-            self.send_sms_alert(slots)
-            self.send_whatsapp_alert(slots)
             self.send_email_alert(slots)
             self.send_desktop_alert(slots)
             return True
-        else:
-            self.send_no_slots_message()
-            return False
+        return False
 
 
 def is_within_schedule(config):

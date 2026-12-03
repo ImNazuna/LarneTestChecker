@@ -24,14 +24,6 @@
     "start_hour": 7,
     "end_hour": 17
   },
-  "whatsapp": {
-    "enabled": false,
-    "provider": "twilio",
-    "account_sid": "",
-    "auth_token": "",
-    "from_number": "whatsapp:+14155238886",
-    "to_number": ""
-  },
   "email": {
     "enabled": false,
     "smtp_server": "smtp.gmail.com",
