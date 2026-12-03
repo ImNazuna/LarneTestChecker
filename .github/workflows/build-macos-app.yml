@@ -1,0 +1,50 @@
+name: Build macOS app
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install app and packaging dependencies
+        run: python -m pip install -r requirements-build.txt
+
+      - name: Package the app
+        run: |
+          pyinstaller --noconfirm --clean --windowed \
+            --name LarneTestChecker \
+            --add-data "config.example.json:." \
+            gui.py
+          hdiutil create \
+            -volname "Larne Test Checker" \
+            -srcfolder "dist/LarneTestChecker.app" \
+            -ov -format UDZO \
+            "dist/LarneTestChecker-macOS.dmg"
+
+      - name: Upload downloadable app
+        uses: actions/upload-artifact@v4
+        with:
+          name: LarneTestChecker-macOS
+          path: dist/LarneTestChecker-macOS.dmg
+          if-no-files-found: error
+
+      - name: Attach app to GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/LarneTestChecker-macOS.dmg --generate-notes

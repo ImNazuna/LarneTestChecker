@@ -1,7 +1,6 @@
 """Monitor the NI DVA booking site for Larne Test Centre appointments."""
 
 import json
-import os
 import logging
 import smtplib
 import ssl
@@ -9,6 +8,8 @@ import subprocess
 from datetime import datetime
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+
+from app_paths import CONFIG_PATH, LOG_DIR
 
 try:
     import requests
@@ -20,23 +21,20 @@ except ImportError as error:
     ) from error
 
 # Setup logging
-os.makedirs("logs", exist_ok=True)
+LOG_DIR.mkdir(parents=True, exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
     handlers=[
-        logging.FileHandler("logs/checker.log"),
+        logging.FileHandler(LOG_DIR / "checker.log"),
         logging.StreamHandler()
     ]
 )
 logger = logging.getLogger(__name__)
 
-# Load config
-CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
-
 
 def load_config():
-    with open(CONFIG_PATH, "r") as f:
+    with open(CONFIG_PATH, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -79,8 +77,6 @@ class DVASlotChecker:
             resp.raise_for_status()
 
             token = self.get_verification_token(resp.text)
-            logger.info(f"Got verification token: {token[:20]}..." if token else "No token found")
-
             # Submit the search form
             form_data = {
                 "__RequestVerificationToken": token,
@@ -213,12 +209,6 @@ class DVASlotChecker:
                         except Exception as e:
                             logger.debug(f"Could not follow slot link: {e}")
                         break
-
-            # Also save raw HTML for debugging (last response only)
-            debug_path = os.path.join("logs", "last_response.html")
-            with open(debug_path, "w", encoding="utf-8") as f:
-                f.write(search_resp.text)
-            logger.info(f"Saved response HTML to {debug_path}")
 
         except Exception as e:
             logger.error(f"Error parsing response: {e}")

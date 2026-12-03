@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import queue
+import sys
 import tempfile
 import threading
 import tkinter as tk
@@ -11,14 +12,23 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import messagebox, ttk
 
-APP_DIR = Path(__file__).resolve().parent
-os.chdir(APP_DIR)
+from app_paths import CONFIG_PATH
 
+APP_DIR = Path(__file__).resolve().parent
 logger = logging.getLogger("checker")
 
-CONFIG_PATH = APP_DIR / "config.json"
-EXAMPLE_CONFIG_PATH = APP_DIR / "config.example.json"
+BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))
+EXAMPLE_CONFIG_PATH = BUNDLE_DIR / "config.example.json"
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+COLORS = {
+    "background": "#F3F6FA",
+    "surface": "#FFFFFF",
+    "text": "#172B4D",
+    "muted": "#66758A",
+    "accent": "#167D75",
+    "accent_hover": "#12665F",
+    "border": "#DCE3EB",
+}
 
 
 def validate_config(config):
@@ -89,6 +99,7 @@ def validate_config(config):
 
 def save_config_file(config, path=CONFIG_PATH):
     """Write configuration atomically with owner-only permissions."""
+    path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_path = tempfile.mkstemp(
         prefix=".config.json.", suffix=".tmp", dir=path.parent
     )
@@ -120,8 +131,10 @@ class CheckerApp:
     def __init__(self, root):
         self.root = root
         self.root.title("Larne Test Checker")
-        self.root.geometry("900x820")
-        self.root.minsize(780, 650)
+        self.root.geometry("880x760")
+        self.root.minsize(760, 640)
+        self.root.configure(background=COLORS["background"])
+        self._configure_style()
 
         self.events = queue.Queue()
         self.stop_event = threading.Event()
@@ -147,6 +160,66 @@ class CheckerApp:
         logger.addHandler(self.log_handler)
         self.root.after(150, self._process_events)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
+
+    def _configure_style(self):
+        style = ttk.Style(self.root)
+        if "clam" in style.theme_names():
+            style.theme_use("clam")
+        style.configure(
+            ".",
+            font=("Helvetica Neue", 10),
+            background=COLORS["background"],
+            foreground=COLORS["text"],
+        )
+        style.configure("TFrame", background=COLORS["background"])
+        style.configure("Card.TFrame", background=COLORS["surface"])
+        style.configure(
+            "Title.TLabel",
+            font=("Helvetica Neue", 22, "bold"),
+            background=COLORS["background"],
+            foreground=COLORS["text"],
+        )
+        style.configure(
+            "Subtitle.TLabel",
+            font=("Helvetica Neue", 10),
+            background=COLORS["background"],
+            foreground=COLORS["muted"],
+        )
+        style.configure(
+            "TNotebook",
+            background=COLORS["background"],
+            borderwidth=0,
+            tabmargins=(0, 4, 0, 0),
+        )
+        style.configure(
+            "TNotebook.Tab",
+            padding=(16, 9),
+            background="#E7EDF3",
+            foreground=COLORS["muted"],
+        )
+        style.map(
+            "TNotebook.Tab",
+            background=[("selected", COLORS["surface"])],
+            foreground=[("selected", COLORS["accent"])],
+        )
+        style.configure(
+            "Accent.TButton",
+            padding=(14, 8),
+            background=COLORS["accent"],
+            foreground="#FFFFFF",
+            borderwidth=0,
+        )
+        style.map(
+            "Accent.TButton",
+            background=[("active", COLORS["accent_hover"]), ("disabled", "#A9B8C6")],
+            foreground=[("disabled", "#F5F7FA")],
+        )
+        style.configure(
+            "Status.TLabel",
+            background=COLORS["surface"],
+            foreground=COLORS["accent"],
+            padding=(10, 8),
+        )
 
     def _load_initial_config(self):
         source = CONFIG_PATH if CONFIG_PATH.exists() else EXAMPLE_CONFIG_PATH
@@ -186,7 +259,14 @@ class CheckerApp:
     def _build_ui(self):
         header = ttk.Frame(self.root, padding=(12, 10))
         header.pack(fill="x")
-        ttk.Label(header, text="Larne Test Checker", font=("", 18, "bold")).pack(side="left")
+        title_frame = ttk.Frame(header)
+        title_frame.pack(side="left")
+        ttk.Label(title_frame, text="Larne Test Checker", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(
+            title_frame,
+            text="Driving test availability · Larne only",
+            style="Subtitle.TLabel",
+        ).pack(anchor="w", pady=(2, 0))
         ttk.Checkbutton(
             header,
             text="Show credentials",
@@ -217,7 +297,9 @@ class CheckerApp:
         controls.pack(fill="x")
         self.save_button = ttk.Button(controls, text="Save settings", command=self.save_settings)
         self.save_button.pack(side="left")
-        self.check_button = ttk.Button(controls, text="Check now", command=self.check_now)
+        self.check_button = ttk.Button(
+            controls, text="Check now", command=self.check_now, style="Accent.TButton"
+        )
         self.check_button.pack(side="left", padx=(8, 0))
         self.start_button = ttk.Button(controls, text="Start monitoring", command=self.start_monitoring)
         self.start_button.pack(side="left", padx=(8, 0))
@@ -226,11 +308,26 @@ class CheckerApp:
         )
         self.stop_button.pack(side="left", padx=(8, 0))
         self.status_var = tk.StringVar(value="Ready. Save your settings before the first check.")
-        ttk.Label(self.root, textvariable=self.status_var, padding=(12, 0, 12, 8)).pack(anchor="w")
+        status_frame = ttk.Frame(self.root, style="Card.TFrame", padding=(4, 0))
+        status_frame.pack(fill="x", padx=12, pady=(0, 10))
+        ttk.Label(
+            status_frame, textvariable=self.status_var, style="Status.TLabel"
+        ).pack(fill="x")
 
         log_frame = ttk.LabelFrame(self.root, text="Activity log", padding=8)
         log_frame.pack(fill="both", padx=12, pady=(0, 12), expand=False)
-        self.log_text = tk.Text(log_frame, height=8, wrap="word", state="disabled")
+        self.log_text = tk.Text(
+            log_frame,
+            height=8,
+            wrap="word",
+            state="disabled",
+            background=COLORS["surface"],
+            foreground=COLORS["text"],
+            insertbackground=COLORS["text"],
+            relief="flat",
+            highlightthickness=1,
+            highlightbackground=COLORS["border"],
+        )
         scrollbar = ttk.Scrollbar(log_frame, orient="vertical", command=self.log_text.yview)
         self.log_text.configure(yscrollcommand=scrollbar.set)
         self.log_text.pack(side="left", fill="both", expand=True)
@@ -372,7 +469,7 @@ class CheckerApp:
             messagebox.showerror("Could not save settings", str(error), parent=self.root)
             return False
         self.config = config
-        self.status_var.set(f"Settings saved to {CONFIG_PATH.name}.")
+        self.status_var.set(f"Settings saved locally in {CONFIG_PATH.name}.")
         return True
 
     def check_now(self):

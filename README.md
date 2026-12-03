@@ -56,8 +56,17 @@ If you already created `.venv` using an older Python, `.venv312` keeps that envi
 | `gui.py` | macOS settings and monitoring interface |
 | `scheduler.py` | Local command-line scheduler |
 | `config.example.json` | Starter local configuration |
-| `requirements.txt` | Pinned Python dependencies |
+| `requirements.txt` | Pinned runtime Python dependencies |
+| `requirements-build.txt` | Runtime and pinned macOS packaging dependencies |
 | `tests/` | Configuration and notification tests |
+
+## App download and website
+
+The matching website is in `website/`. Its GitHub Pages workflow is manual until the payment and licence setup is ready. To preview it online, enable **Settings → Pages → Build and deployment → GitHub Actions**, then run **Deploy website** from Actions. Checkout is intentionally disabled until payment and licence activation are configured.
+
+To build a downloadable macOS `.dmg`, run **Build macOS app** from the Actions tab. Pushing a version tag such as `v1.0.0` also builds the app and attaches it to a GitHub Release. The app stores configuration and logs under the current user's Application Support folder rather than inside the installed app bundle.
+
+Builds are not code-signed or notarized yet. macOS may warn when opening a downloaded build; distributing without that warning requires an Apple Developer ID and signing/notarization credentials. The app's local UI is separate from billing: Stripe checkout, licence enforcement, and admin accounts still need to be configured before plans are sold.
 
 ## Schedule and security
 
