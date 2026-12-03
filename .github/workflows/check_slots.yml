@@ -44,7 +44,7 @@ jobs:
                   'theory_cert_number': os.environ['DVA_THEORY'],
                   'date_of_birth': os.environ['DVA_DOB'],
                   'test_category': 'B',
-                  'preferred_centres': ['HYDEBANK', 'BALMORAL'],
+                  'preferred_centres': ['LARNE'],
                   'earliest_date': '',
                   'latest_date': ''
               },

@@ -1,6 +1,6 @@
 # NI DVA Driving Test Slot Checker
 
-Automated system that monitors the NI DVA booking website for available driving test slots at **Hydebank** and **Balmoral** test centres. Sends WhatsApp notifications via Twilio when slots are found — or confirms "NO SLOTS" each check so you know it's running.
+Automated system that monitors the NI DVA booking website for available driving test slots at **Larne** test centre only. Sends WhatsApp notifications via Twilio when slots are found — or confirms "NO SLOTS" each check so you know it's running.
 
 ---
 
@@ -62,7 +62,7 @@ Automated system that monitors the NI DVA booking website for available driving 
 3. Connects to DVA booking site with your licence number
          │
          ▼
-4. Searches for available slots at HYDEBANK & BALMORAL
+4. Searches for available slots at LARNE only
          │
          ├── FOUND ──▶ WhatsApp: "SLOT FOUND! Book NOW!" + link
          │
@@ -135,8 +135,8 @@ DVA releases Category B appointments **3 months ahead** on the **first working d
 ```
 🚗 DVA DRIVING TEST SLOT FOUND!
 
-Centres: HYDEBANK, BALMORAL
-  - HYDEBANK: Available
+Centres: LARNE
+  - LARNE: Available
 
 ⚡ Book NOW before it's taken!
 🔗 https://dva-bookings.nidirect.gov.uk/BookDriver/Driver/DriverSearch
@@ -147,7 +147,7 @@ Checked: 09:25:00
 ### When NO slots available:
 ```
 DVA Check: NO SLOTS
-Centres: HYDEBANK, BALMORAL
+Centres: LARNE
 Checked: 2026-07-07 09:25
 Next check in 25 min.
 ```
@@ -182,6 +182,8 @@ pip install requests beautifulsoup4
 # Then run:
 python3 scheduler.py
 ```
+
+Set `dva_booking.preferred_centres` to `["LARNE"]` in `config.json` to monitor Larne only. The GitHub Actions workflow is already configured for Larne only.
 
 For background execution:
 ```bash

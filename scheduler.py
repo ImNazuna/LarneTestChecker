@@ -26,7 +26,7 @@ signal.signal(signal.SIGTERM, signal_handler)
 def run_scheduler():
     logger.info("=" * 60)
     logger.info("  NI DVA DRIVING TEST SLOT CHECKER")
-    logger.info("  Monitoring: HYDEPARK & BALMORAL")
+    logger.info("  Monitoring configured test centres")
     logger.info("=" * 60)
 
     config = load_config()
