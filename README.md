@@ -76,8 +76,8 @@ Automated system that monitors the NI DVA booking website for available driving 
 ### Step 1: Clone the repo
 
 ```bash
-git clone https://github.com/avraaws2022/nidriving.git
-cd nidriving
+git clone https://github.com/ImNazuna/LarneTestChecker.git
+cd LarneTestChecker
 ```
 
 ### Step 2: Set up Twilio (WhatsApp notifications)
@@ -92,7 +92,7 @@ cd nidriving
 
 ### Step 3: Add GitHub Secrets
 
-Go to: https://github.com/avraaws2022/nidriving/settings/secrets/actions
+Go to: https://github.com/ImNazuna/LarneTestChecker/settings/secrets/actions
 
 Add these secrets:
 
@@ -109,7 +109,7 @@ Add these secrets:
 
 The workflow runs automatically on the cron schedule. To test immediately:
 
-1. Go to https://github.com/avraaws2022/nidriving/actions
+1. Go to https://github.com/ImNazuna/LarneTestChecker/actions
 2. Click **"DVA Slot Checker"** on the left
 3. Click **"Run workflow"** > **"Run workflow"**
 4. Check your WhatsApp for the confirmation message
