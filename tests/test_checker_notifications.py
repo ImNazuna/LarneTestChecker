@@ -1,20 +1,6 @@
-import sys
-import types
 import unittest
 from unittest.mock import MagicMock, patch
 
-
-class FakeSession:
-    def __init__(self):
-        self.headers = {}
-
-
-requests_stub = types.ModuleType("requests")
-requests_stub.Session = FakeSession
-bs4_stub = types.ModuleType("bs4")
-bs4_stub.BeautifulSoup = object
-sys.modules.setdefault("requests", requests_stub)
-sys.modules.setdefault("bs4", bs4_stub)
 
 import checker
 
@@ -57,6 +43,22 @@ class CheckerNotificationTests(unittest.TestCase):
         smtp.starttls.assert_called_once_with(context=tls_context)
         smtp.login.assert_called_once_with("sender@example.com", "placeholder")
         smtp.send_message.assert_called_once()
+
+    def test_email_escapes_untrusted_slot_details(self):
+        checker_instance = checker.DVASlotChecker(email_config())
+        smtp = MagicMock()
+        smtp.__enter__.return_value = smtp
+
+        with patch("checker.smtplib.SMTP", return_value=smtp):
+            checker_instance.send_email_alert([
+                {"centre": "<script>alert(1)</script>", "details": "<img src=x onerror=alert(1)>"}
+            ])
+
+        message = smtp.send_message.call_args.args[0]
+        body = message.get_payload()[0].get_payload(decode=True).decode("utf-8")
+        self.assertIn("&lt;img", body)
+        self.assertNotIn("<img", body)
+        self.assertIn("&lt;script&gt;", body)
 
     def test_no_slots_returns_without_sending_a_message(self):
         checker_instance = checker.DVASlotChecker(email_config())

@@ -1,13 +1,16 @@
 """Monitor the NI DVA booking site for Larne Test Centre appointments."""
 
+import html
 import json
 import logging
+import re
 import smtplib
 import ssl
 import subprocess
 from datetime import datetime
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from urllib.parse import urljoin, urlparse
 
 from app_paths import CONFIG_PATH, LOG_DIR
 
@@ -32,6 +35,24 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+_NO_AVAILABILITY_RE = re.compile(
+    r"\b(?:no\s+(?:\w+\s+){0,3}(?:available|availability|slots?|appointments?)"
+    r"|not\s+(?:\w+\s+){0,2}available|unavailable|fully\s+booked)\b",
+    re.IGNORECASE,
+)
+_AVAILABILITY_RE = re.compile(
+    r"\b(?:available\s+(?:slots?|appointments?|bookings?)"
+    r"|(?:slots?|appointments?|bookings?)\s+(?:are\s+)?available)\b",
+    re.IGNORECASE,
+)
+_DATE_RE = re.compile(
+    r"\b(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}"
+    r"|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}"
+    r"|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})\b"
+)
+_TIME_RE = re.compile(r"\b(?:[01]?\d|2[0-3]):[0-5]\d(?:\s*[ap]m)?\b", re.IGNORECASE)
+_BOOKING_ACTION_RE = re.compile(r"\b(?:book|reserve|select)\b", re.IGNORECASE)
+
 
 def load_config():
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
@@ -54,10 +75,23 @@ class DVASlotChecker:
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
             "Accept-Language": "en-GB,en;q=0.9",
-            "Accept-Encoding": "gzip, deflate, br",
             "Connection": "keep-alive",
             "Upgrade-Insecure-Requests": "1",
         })
+
+    @staticmethod
+    def _has_slot_evidence(text):
+        """Ignore centre labels and no-slot messages; require availability evidence."""
+        normalized = " ".join(text.split())
+        if _NO_AVAILABILITY_RE.search(normalized):
+            return False
+        if _AVAILABILITY_RE.search(normalized):
+            return True
+        return bool(
+            _DATE_RE.search(normalized)
+            and _TIME_RE.search(normalized)
+            and _BOOKING_ACTION_RE.search(normalized)
+        )
 
     def get_verification_token(self, html):
         """Extract __RequestVerificationToken from form."""
@@ -77,6 +111,10 @@ class DVASlotChecker:
             resp.raise_for_status()
 
             token = self.get_verification_token(resp.text)
+            if not token:
+                logger.error("Booking page did not contain a verification token.")
+                return None
+
             # Submit the search form
             form_data = {
                 "__RequestVerificationToken": token,
@@ -86,7 +124,7 @@ class DVASlotChecker:
                 "TestCategory": self.dva.get("test_category", "B"),
             }
 
-            logger.info(f"Submitting driver search for licence: {self.dva['licence_number'][:3]}***")
+            logger.info("Submitting driver search.")
 
             resp = self.session.post(
                 self.SEARCH_URL,
@@ -101,8 +139,7 @@ class DVASlotChecker:
                 soup = BeautifulSoup(resp.text, "html.parser")
                 errors = soup.find_all(class_="validation-summary-errors")
                 if errors:
-                    error_text = errors[0].get_text(strip=True)
-                    logger.error(f"Validation error: {error_text}")
+                    logger.error("Driver search validation failed. Check the saved details.")
                     return None
 
             return resp
@@ -135,60 +172,55 @@ class DVASlotChecker:
             # The DVA site typically shows available centres after driver search
             # Look for common patterns in booking systems
 
-            # Pattern 1: Look for centre names and dates in tables
+            # A centre name on its own is not evidence that an appointment is available.
             tables = soup.find_all("table")
             for table in tables:
                 rows = table.find_all("tr")
                 for row in rows:
-                    row_text = row.get_text().upper()
+                    row_text = row.get_text(" ", strip=True)
                     for centre in self.dva["preferred_centres"]:
-                        if centre.upper() in row_text:
+                        if (
+                            centre.upper() in row_text.upper()
+                            and self._has_slot_evidence(row_text)
+                        ):
                             cells = row.find_all(["td", "th"])
                             slot_info = " | ".join(c.get_text(strip=True) for c in cells)
                             available_slots.append({
                                 "centre": centre,
                                 "details": slot_info,
-                                "raw": row_text.strip()
                             })
 
-            # Pattern 2: Look for links/buttons with centre names
+            # A centre link may be navigational; only count explicit slot evidence.
             links = soup.find_all("a")
             for link in links:
-                link_text = link.get_text().upper()
+                link_text = link.get_text(" ", strip=True)
                 for centre in self.dva["preferred_centres"]:
-                    if centre.upper() in link_text:
+                    if (
+                        centre.upper() in link_text.upper()
+                        and self._has_slot_evidence(link_text)
+                    ):
                         href = link.get("href", "")
-                        available_slots.append({
-                            "centre": centre,
-                            "details": link.get_text(strip=True),
-                            "url": f"{self.BASE_URL}{href}" if href.startswith("/") else href
-                        })
-
-            # Pattern 3: Look for divs/spans with centre info
-            for element in soup.find_all(["div", "span", "li", "option"]):
-                text = element.get_text().upper()
-                for centre in self.dva["preferred_centres"]:
-                    if centre.upper() in text and "available" in text.lower():
-                        available_slots.append({
-                            "centre": centre,
-                            "details": element.get_text(strip=True),
-                        })
-
-            # Pattern 4: Look for select options (dropdown of centres)
-            selects = soup.find_all("select")
-            for select in selects:
-                options = select.find_all("option")
-                for option in options:
-                    opt_text = option.get_text().upper()
-                    for centre in self.dva["preferred_centres"]:
-                        if centre.upper() in opt_text:
-                            available_slots.append({
+                        available_slots.append(
+                            {
                                 "centre": centre,
-                                "details": option.get_text(strip=True),
-                                "value": option.get("value", "")
-                            })
+                                "details": link_text,
+                                "url": urljoin(self.BASE_URL, href),
+                            }
+                        )
 
-            # Pattern 5: Check for appointment/slot specific pages
+            # Check status messages and slot containers, but not centre dropdowns.
+            for element in soup.find_all(["div", "span", "li"]):
+                text = element.get_text(" ", strip=True)
+                for centre in self.dva["preferred_centres"]:
+                    if (
+                        centre.upper() in text.upper()
+                        and self._has_slot_evidence(text)
+                    ):
+                        available_slots.append({
+                            "centre": centre,
+                            "details": text,
+                        })
+
             # Try navigating to slot search if we got redirected
             if "/Slot" in search_resp.url or "/slot" in search_resp.url:
                 logger.info("Redirected to slot page - checking dates...")
@@ -196,19 +228,23 @@ class DVASlotChecker:
 
             # Try to follow to slot selection page
             if not available_slots:
+                base_origin = urlparse(self.BASE_URL).netloc
                 slot_links = soup.find_all("a", href=True)
                 for sl in slot_links:
                     if "slot" in sl.get("href", "").lower() or "book" in sl.get("href", "").lower():
+                        slot_url = urljoin(self.BASE_URL, sl["href"])
+                        parsed_url = urlparse(slot_url)
+                        if parsed_url.scheme != "https" or parsed_url.netloc != base_origin:
+                            continue
                         try:
-                            slot_resp = self.session.get(
-                                f"{self.BASE_URL}{sl['href']}" if sl['href'].startswith("/") else sl['href'],
-                                timeout=30
-                            )
+                            slot_resp = self.session.get(slot_url, timeout=30)
+                            slot_resp.raise_for_status()
                             slot_soup = BeautifulSoup(slot_resp.text, "html.parser")
                             self._check_slot_page(slot_soup, available_slots)
-                        except Exception as e:
+                        except requests.RequestException as e:
                             logger.debug(f"Could not follow slot link: {e}")
-                        break
+                        if available_slots:
+                            break
 
         except Exception as e:
             logger.error(f"Error parsing response: {e}")
@@ -241,20 +277,16 @@ class DVASlotChecker:
 
     def _check_slot_page(self, soup, available_slots):
         """Parse a slot/appointment selection page."""
-        # Look for date/time elements
-        for element in soup.find_all(["td", "a", "button", "div"]):
-            text = element.get_text().upper()
+        for element in soup.find_all(["tr", "a", "button", "div"]):
+            text = element.get_text(" ", strip=True)
             for centre in self.dva["preferred_centres"]:
-                if centre.upper() in text:
-                    # Found a reference to our preferred centre
-                    parent = element.find_parent(["tr", "div", "section"])
-                    if parent:
-                        detail = parent.get_text(strip=True)[:200]
-                    else:
-                        detail = element.get_text(strip=True)
+                if (
+                    centre.upper() in text.upper()
+                    and self._has_slot_evidence(text)
+                ):
                     available_slots.append({
                         "centre": centre,
-                        "details": detail,
+                        "details": text[:200],
                     })
 
     def send_email_alert(self, slots):
@@ -264,7 +296,8 @@ class DVASlotChecker:
             return
 
         try:
-            subject = f"DVA DRIVING TEST SLOT AVAILABLE - {', '.join(s['centre'] for s in slots)}"
+            subject = "Larne Test Checker: possible appointment availability"
+            booking_url = html.escape(str(self.dva.get("url", "")), quote=True)
 
             body = f"""
 <html>
@@ -281,10 +314,12 @@ class DVASlotChecker:
 """
             for i, slot in enumerate(slots):
                 bg = "#f9f9f9" if i % 2 == 0 else "#ffffff"
+                centre = html.escape(str(slot.get("centre", "Larne")), quote=True)
+                details = html.escape(str(slot.get("details", "Available")), quote=True)
                 body += f"""
         <tr style="background: {bg};">
-            <td style="padding: 12px; font-weight: bold;">{slot['centre']}</td>
-            <td style="padding: 12px;">{slot.get('details', 'Available')}</td>
+            <td style="padding: 12px; font-weight: bold;">{centre}</td>
+            <td style="padding: 12px;">{details}</td>
         </tr>
 """
 
@@ -295,13 +330,13 @@ class DVASlotChecker:
         <strong>Act fast!</strong> Book immediately before the slot is taken.
     </div>
 
-    <a href="{self.dva['url']}" style="display: inline-block; background: #2d7d46; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">
-        Book Now on DVA
+    <a href="{booking_url}" style="display: inline-block; background: #2d7d46; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">
+        Check the booking site
     </a>
 
     <p style="color: #666; font-size: 12px; margin-top: 30px;">
         Checked at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}<br>
-        StockPulseIND / NI Driving Test Checker
+        Larne Test Checker
     </p>
 </div>
 </body>
@@ -333,9 +368,8 @@ class DVASlotChecker:
         if not self.config.get("notifications", {}).get("desktop_alert"):
             return
 
-        centres = ", ".join(s["centre"] for s in slots)
-        title = "DVA Test Slot Available!"
-        message = f"Slots found at: {centres}. Book now!"
+        title = "Possible appointment availability"
+        message = "A possible slot was detected at Larne. Check the app."
 
         try:
             subprocess.run([
