@@ -25,17 +25,25 @@ For Gmail, use an app password. Microsoft 365 requires SMTP AUTH to be allowed f
 
 ## Run on macOS
 
-With Python 3.10 or later (including Tk/Tcl support), install dependencies and launch the GUI:
+Install Python 3.12 from the [official macOS installer](https://www.python.org/downloads/macos/). Apple's older system Python may use a deprecated Tk version; the Python.org installer includes a current Tk/Tcl. Check the installation:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+python3.12 --version
+python3.12 -c 'import tkinter; print("Tk", tkinter.TkVersion)'
+```
+
+Create a separate environment, install dependencies, and launch the GUI:
+
+```bash
+python3.12 -m venv .venv312
+source .venv312/bin/activate
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-cp config.example.json config.json
+[ -f config.json ] || cp config.example.json config.json
 python gui.py
 ```
 
-You can also open `Start LarneTestChecker.command` in Finder. Use the **Booking**, **Schedule**, and **Alerts** tabs, then choose **Save settings**, **Check now**, or **Start monitoring**. The GUI and its schedule are local; they do not change GitHub Actions settings. The GUI needs Python with Tk/Tcl support.
+If you already created `.venv` using an older Python, `.venv312` keeps that environment intact and uses Python 3.12 instead. You can also open `Start LarneTestChecker.command` in Finder after setup. Use the **Booking**, **Schedule**, and **Alerts** tabs, then choose **Save settings**, **Check now**, or **Start monitoring**. The GUI and its schedule are local; they do not change GitHub Actions settings.
 
 `config.json` contains private credentials, is excluded from Git, and is saved with owner-only permissions. The example config contains placeholders and has alerts disabled.
 
