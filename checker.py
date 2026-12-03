@@ -1,7 +1,4 @@
-"""
-NI DVA Driving Test Slot Checker
-Monitors dva-bookings.nidirect.gov.uk for available slots at preferred test centres.
-"""
+"""Monitor the NI DVA booking site for Larne Test Centre appointments."""
 
 import json
 import os
@@ -19,7 +16,7 @@ try:
 except ImportError as error:
     raise RuntimeError(
         "Missing dependencies. Install them with: "
-        "python3 -m pip install requests beautifulsoup4"
+        "python3 -m pip install -r requirements.txt"
     ) from error
 
 # Setup logging
@@ -119,7 +116,7 @@ class DVASlotChecker:
             return None
 
     def check_available_slots(self):
-        """Step 2: Check for available slots at preferred centres."""
+        """Step 2: Check for available slots at the configured centre."""
         logger.info("=" * 50)
         logger.info("CHECKING FOR AVAILABLE SLOTS")
         logger.info(f"Centres: {', '.join(self.dva['preferred_centres'])}")
@@ -238,7 +235,7 @@ class DVASlotChecker:
                     unique_slots.append(slot)
 
             logger.info(f"\n{'!' * 50}")
-            logger.info(f"SLOTS FOUND: {len(unique_slots)} at preferred centres!")
+            logger.info(f"SLOTS FOUND: {len(unique_slots)} at Larne Test Centre!")
             logger.info(f"{'!' * 50}")
             for slot in unique_slots:
                 logger.info(f"  Centre: {slot['centre']}")
@@ -249,7 +246,7 @@ class DVASlotChecker:
 
             return unique_slots
         else:
-            logger.info("No slots found at preferred centres this check.")
+            logger.info("No slots found at Larne Test Centre this check.")
             return []
 
     def _check_slot_page(self, soup, available_slots):
@@ -284,7 +281,7 @@ class DVASlotChecker:
 <body style="font-family: Arial, sans-serif; background: #f4f4f4; padding: 20px;">
 <div style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; padding: 30px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
     <h1 style="color: #2d7d46; margin-top: 0;">Driving Test Slot Found!</h1>
-    <p style="color: #333; font-size: 16px;">Available slots detected at your preferred test centres:</p>
+    <p style="color: #333; font-size: 16px;">Possible appointments detected at Larne Test Centre:</p>
 
     <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
         <tr style="background: #2d7d46; color: white;">

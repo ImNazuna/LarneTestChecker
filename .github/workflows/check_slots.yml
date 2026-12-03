@@ -8,6 +8,9 @@ on:
   # Allow manual trigger for testing
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   check-slots:
     runs-on: ubuntu-latest
@@ -23,7 +26,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install dependencies
-        run: pip install requests beautifulsoup4
+        run: python -m pip install -r requirements.txt
 
       - name: Create config from secrets
         env:
@@ -37,6 +40,7 @@ jobs:
           EMAIL_SMTP_SERVER: ${{ vars.EMAIL_SMTP_SERVER }}
           EMAIL_SMTP_PORT: ${{ vars.EMAIL_SMTP_PORT }}
         run: |
+          umask 077
           python - <<'PY'
           import json
           import os
