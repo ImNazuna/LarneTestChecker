@@ -62,11 +62,24 @@ If you already created `.venv` using an older Python, `.venv312` keeps that envi
 
 ## App download and website
 
-The matching website is in `website/`. Its GitHub Pages workflow is manual until the payment and licence setup is ready. To preview it online, enable **Settings → Pages → Build and deployment → GitHub Actions**, then run **Deploy website** from Actions. Checkout is intentionally disabled until payment and licence activation are configured.
+The matching static website is in `website/`; it has no checkout or paywall. To publish it, enable **Settings → Pages → Build and deployment → GitHub Actions** once. After that, changes to `website/` deploy automatically, or you can run **Deploy website** from Actions.
 
-To build a downloadable macOS `.dmg`, run **Build macOS app** from the Actions tab. Pushing a version tag such as `v1.0.0` also builds the app and attaches it to a GitHub Release. The app stores configuration and logs under the current user's Application Support folder rather than inside the installed app bundle.
+Run **Build macOS app** from the Actions tab for a preview `.dmg`; without signing secrets, this preview is unsigned. A version tag such as `v1.0.0` builds, signs, notarizes, and attaches the `.dmg` to a GitHub Release. Release builds stop with an error until all signing secrets below are configured. The app stores configuration and logs under the current user's Application Support folder rather than inside the installed app bundle.
 
-Builds are not code-signed or notarized yet. macOS may warn when opening a downloaded build; distributing without that warning requires an Apple Developer ID and signing/notarization credentials. The app's local UI is separate from billing: Stripe checkout, licence enforcement, and admin accounts still need to be configured before plans are sold.
+### Configure macOS signing and notarization
+
+Signing and notarization require an Apple Developer membership and a **Developer ID Application** certificate. Export the certificate with its private key from Keychain Access as a password-protected `.p12` file. In App Store Connect, create an API key for notarization and download its `.p8` file. Store these values under **Settings → Secrets and variables → Actions → New repository secret**; do not commit the files or paste their contents into chat:
+
+| Secret | Value |
+| --- | --- |
+| `APPLE_CERTIFICATE_P12_BASE64` | Base64-encoded `.p12` certificate |
+| `APPLE_CERTIFICATE_PASSWORD` | Password used to export the `.p12` |
+| `APPLE_SIGNING_IDENTITY` | Full identity, e.g. `Developer ID Application: Name (TEAMID)` |
+| `APPLE_API_KEY_BASE64` | Base64-encoded App Store Connect `.p8` API key |
+| `APPLE_API_KEY_ID` | Key ID shown in App Store Connect |
+| `APPLE_API_ISSUER_ID` | Issuer ID shown in App Store Connect |
+
+On macOS, encode the two files for the secrets with `base64 -i FILE | tr -d '\n'` (replace `FILE` with the local path). You can find the signing identity with `security find-identity -v -p codesigning`. Once configured, push a `v*` tag to create a signed and notarized GitHub Release. Notarization must complete and its ticket be stapled to the `.dmg` before the release is published.
 
 ## Schedule and security
 
